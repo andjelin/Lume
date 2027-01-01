@@ -21,9 +21,12 @@ jobs:
       - name: Build LumeEngine FFmpeg xcframework (ios-arm64)
         working-directory: LumeEngine
         run: |
+          brew install meson ninja nasm
           mkdir -p build
           curl -sLo build/ffmpeg-9.0.1.tar.xz https://ffmpeg.org/releases/ffmpeg-9.0.1.tar.xz
-          bash scripts/build-ffmpeg.sh ios-arm64
+          SCRIPT=$(find . -maxdepth 3 -name 'build-ffmpeg.sh' | head -n 1)
+          echo "Found script: $SCRIPT"
+          bash "$SCRIPT" ios-arm64
 
       - name: Build unsigned Lume.app for iOS
         working-directory: Lume
