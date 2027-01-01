@@ -1,0 +1,52 @@
+name: Build Unsigned iOS IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout Lume
+        uses: actions/checkout@v4
+        with:
+          path: Lume
+
+      - name: Checkout sibling LumeEngine
+        uses: actions/checkout@v4
+        with:
+          repository: bilipp/LumeEngine
+          path: LumeEngine
+
+      - name: Build LumeEngine FFmpeg xcframework (ios-arm64)
+        working-directory: LumeEngine
+        run: |
+          mkdir -p build
+          curl -sLo build/ffmpeg-9.0.1.tar.xz https://ffmpeg.org/releases/ffmpeg-9.0.1.tar.xz
+          bash scripts/build-ffmpeg.sh ios-arm64
+
+      - name: Build unsigned Lume.app for iOS
+        working-directory: Lume
+        run: |
+          xcodebuild build \
+            -project Lume.xcodeproj \
+            -scheme Lume \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath ../build_out \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            DEVELOPMENT_TEAM=""
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p Payload
+          cp -R build_out/Build/Products/Release-iphoneos/Lume.app Payload/
+          zip -r Lume.ipa Payload
+
+      - name: Upload Lume.ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lume-iOS-IPA
+          path: Lume.ipa
