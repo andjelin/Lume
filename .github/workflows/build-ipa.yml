@@ -18,6 +18,24 @@ jobs:
           repository: bilipp/LumeEngine
           path: LumeEngine
 
+      - name: Checkout sibling LumeRecorder
+        uses: actions/checkout@v4
+        with:
+          repository: bilipp/LumeRecorder
+          path: LumeRecorder
+
+      - name: Verify all local Swift package paths exist
+        run: |
+          grep -oE 'relativePath = "\.\./[^"]+"' Lume/Lume.xcodeproj/project.pbxproj | sort -u | while read -r line; do
+            rel=$(echo "$line" | sed -E 's/relativePath = "\.\.\/([^"]+)"/\1/')
+            echo "Checking local package: $rel"
+            if [ ! -e "$rel" ]; then
+              repo=$(echo "$rel" | cut -d'/' -f1)
+              echo "Cloning missing sibling repo bilipp/$repo..."
+              git clone --depth 1 "https://github.com/bilipp/$repo.git" "$repo"
+            fi
+          done
+
       - name: Build LumeEngine FFmpeg + dav1d xcframework (ios-arm64)
         working-directory: LumeEngine
         run: |
@@ -36,6 +54,8 @@ jobs:
             -configuration Release \
             -destination 'generic/platform=iOS' \
             -derivedDataPath ../build_out \
+            -skipPackagePluginValidation \
+            -skipMacroValidation \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
@@ -44,7 +64,9 @@ jobs:
       - name: Package unsigned IPA
         run: |
           mkdir -p Payload
-          cp -R build_out/Build/Products/Release-iphoneos/Lume.app Payload/
+          APP_PATH=$(find build_out/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -n 1)
+          echo "Packaging: $APP_PATH"
+          cp -R "$APP_PATH" Payload/
           zip -r Lume.ipa Payload
 
       - name: Upload Lume.ipa artifact
